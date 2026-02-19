@@ -5,26 +5,108 @@ import { EditorPanel } from "./components/EditorPanel";
 import { IRDebugPanel } from "./components/IRDebugPanel";
 import { PreviewPanel } from "./components/PreviewPanel";
 import { useWebSocket } from "./hooks/useWebSocket";
-import { apiClient } from "./lib/api";
+import { postRunTurn } from "./lib/api";
 import { useAppStore } from "./store";
-import type { IRPayload, WsEvent } from "./types";
+import type {
+  ComponentTreeIR,
+  DataIR,
+  GeneratedFiles,
+  IRPayload,
+  LayoutIR,
+  PatchOpDebug,
+  RunTurnResponse,
+  UIPlan,
+  WsEvent
+} from "./types";
 
-const BMI_DEMO_DDL = `
-CREATE TABLE users (
-  id SERIAL PRIMARY KEY,
-  name TEXT NOT NULL,
-  height_cm NUMERIC,
-  weight_kg NUMERIC
-);
-`;
+type SendOptions = {
+  userApproval?: boolean;
+};
+
+const emptyIR = (): IRPayload => ({
+  component_tree: null,
+  layout: null,
+  data: null,
+  behavior: null
+});
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+const toIRPayload = (value: unknown): IRPayload => {
+  if (!isRecord(value)) return emptyIR();
+  return {
+    component_tree: (isRecord(value.component_tree) ? value.component_tree : null) as ComponentTreeIR | null,
+    layout: (isRecord(value.layout) ? value.layout : null) as LayoutIR | null,
+    data: (isRecord(value.data) ? value.data : null) as DataIR | null,
+    behavior: (isRecord(value.behavior) ? value.behavior : null) as IRPayload["behavior"]
+  };
+};
+
+const toGeneratedFiles = (value: unknown, fallback: GeneratedFiles): GeneratedFiles => {
+  if (!isRecord(value)) return fallback;
+  const page = value["Page.tsx"];
+  const types = value["types.ts"];
+  const api = value["api.ts"];
+  if (typeof page !== "string" || typeof types !== "string" || typeof api !== "string") {
+    return fallback;
+  }
+  return {
+    "Page.tsx": page,
+    "types.ts": types,
+    "api.ts": api
+  };
+};
+
+const toPatchOp = (value: unknown): PatchOpDebug | null => {
+  if (!isRecord(value)) return null;
+  if (typeof value.op_type !== "string") return null;
+  return {
+    op_type: value.op_type,
+    target: typeof value.target === "string" ? value.target : undefined,
+    payload: isRecord(value.payload) ? value.payload : undefined
+  };
+};
+
+const toUIPlan = (value: unknown): UIPlan | null => {
+  if (!isRecord(value)) return null;
+  if (typeof value.title !== "string") return null;
+  if (!Array.isArray(value.pages) || !Array.isArray(value.components)) return null;
+  if (typeof value.notes !== "string") return null;
+  return {
+    title: value.title,
+    pages: value.pages.filter((x): x is string => typeof x === "string"),
+    components: value.components.filter((x): x is string => typeof x === "string"),
+    notes: value.notes
+  };
+};
+
+const getErrorMessage = (error: unknown, fallback: string): string => {
+  if (error && typeof error === "object") {
+    const maybeError = error as {
+      message?: string;
+      response?: { data?: { detail?: string; message?: string } };
+    };
+    if (typeof maybeError.response?.data?.detail === "string") return maybeError.response.data.detail;
+    if (typeof maybeError.response?.data?.message === "string") return maybeError.response.data.message;
+    if (typeof maybeError.message === "string") return maybeError.message;
+  }
+  return fallback;
+};
 
 export default function App() {
   const sessionId = useAppStore((s) => s.sessionId);
+  const ddl = useAppStore((s) => s.ddl);
+  const files = useAppStore((s) => s.files);
   const addUserMessage = useAppStore((s) => s.addUserMessage);
   const addAssistantMessage = useAppStore((s) => s.addAssistantMessage);
   const handleWsEvent = useAppStore((s) => s.handleWsEvent);
+  const setPlanning = useAppStore((s) => s.setPlanning);
   const setFiles = useAppStore((s) => s.setFiles);
   const setIR = useAppStore((s) => s.setIR);
+  const setUIPlan = useAppStore((s) => s.setUIPlan);
+  const setLatestPatchOp = useAppStore((s) => s.setLatestPatchOp);
+  const setLastError = useAppStore((s) => s.setLastError);
 
   const onEvent = useCallback(
     (event: WsEvent) => {
@@ -35,24 +117,49 @@ export default function App() {
 
   const { sendMessage } = useWebSocket({ sessionId, onEvent });
 
-  const onSend = async (content: string) => {
+  const onSend = async (content: string, options?: SendOptions) => {
     addUserMessage(content);
     sendMessage(content);
+    setLastError(null);
 
     try {
-      await apiClient.post("/api/v1/ingest-ddl", { session_id: sessionId, ddl: BMI_DEMO_DDL });
-      await apiClient.post("/api/v1/plan", { session_id: sessionId, prompt: content });
-      const compileRes = await apiClient.post<IRPayload>("/api/v1/compile", { session_id: sessionId });
-      setIR(compileRes.data);
+      const body = await postRunTurn({
+        session_id: sessionId,
+        message: content,
+        ddl: ddl.trim() ? ddl : null,
+        user_approval: options?.userApproval ?? null
+      });
+      setPlanning(body.planning);
 
-      const emitRes = await apiClient.post<{ files: { "Page.tsx": string; "types.ts": string; "api.ts": string } }>(
-        "/api/v1/emit",
-        { session_id: sessionId }
-      );
-      setFiles(emitRes.data.files);
-      addAssistantMessage("Generated files updated. You can edit code and see live preview.");
+      const plan = toUIPlan(body.generation.ui_plan);
+      if (plan) {
+        setUIPlan(plan);
+      }
+
+      if (body.mode === "generated" || body.mode === "patch_applied") {
+        const nextFiles = toGeneratedFiles(body.generation.files, files);
+        const nextIR = toIRPayload(body.generation.ir);
+        setFiles(nextFiles);
+        setIR(nextIR, body.generation.ir_version);
+      }
+
+      if (body.mode === "patch_applied") {
+        setLatestPatchOp(toPatchOp(body.patch.patch_op));
+      } else if (body.mode === "generated") {
+        setLatestPatchOp(null);
+      }
+
+      if (body.mode === "error") {
+        const message = body.assistant_message || "Failed to process request.";
+        setLastError(message);
+      } else {
+        setLastError(null);
+      }
+
+      addAssistantMessage(body.assistant_message || "Done.");
     } catch (error) {
-      const message = error instanceof Error ? error.message : "Failed to run generation pipeline.";
+      const message = getErrorMessage(error, "Failed to process request.");
+      setLastError(message);
       addAssistantMessage(`Pipeline error: ${message}`);
     }
   };

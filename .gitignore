@@ -22,6 +22,7 @@ htmlcov/
 .eggs/
 .venv/
 backend/.venv/
+backend/logs/
 .python-version
 
 # Node / frontend

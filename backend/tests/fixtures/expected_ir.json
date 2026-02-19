@@ -1,27 +1,66 @@
 {
   "component_tree": {
-    "root": "Page",
+    "root": "page",
     "nodes": [
       {
         "id": "page",
         "type": "Page",
+        "parent_id": null,
         "children": [
-          "card_1"
-        ]
+          "component_1"
+        ],
+        "props": {
+          "title": "x"
+        }
       },
       {
-        "id": "card_1",
-        "type": "Card"
+        "id": "component_1",
+        "type": "Card",
+        "parent_id": "page",
+        "children": [],
+        "props": {
+          "title": "Card"
+        }
       }
     ]
   },
   "layout": {
     "regions": [
       {
-        "id": "main",
-        "class": "grid grid-cols-1 gap-4"
+        "component_id": "page",
+        "breakpoint": "base",
+        "position": "flow",
+        "size": "full",
+        "spacing": "space-6",
+        "token_refs": [
+          "spacing.md",
+          "radius.md"
+        ]
+      },
+      {
+        "component_id": "component_1",
+        "breakpoint": "base",
+        "position": "flow",
+        "size": "full",
+        "spacing": "space-4",
+        "token_refs": [
+          "spacing.sm"
+        ]
       }
-    ]
+    ],
+    "design_tokens": {
+      "spacing": {
+        "sm": "0.5rem",
+        "md": "1rem"
+      },
+      "radius": {
+        "md": "0.5rem"
+      },
+      "color": {
+        "accent": "slate"
+      }
+    },
+    "theme_override": {}
   },
   "data": {
     "entities": [
@@ -30,15 +69,66 @@
         "fields": []
       }
     ],
-    "bindings": []
-  },
-  "behavior": {
-    "actions": [
+    "queries": [
       {
-        "id": "refresh",
-        "type": "button_click"
+        "id": "query_list_primary",
+        "pattern": "list",
+        "entity": "users",
+        "fields": [],
+        "filters": {}
       }
     ],
-    "validations": []
+    "bindings": [
+      {
+        "component_id": "component_1",
+        "entity": "users",
+        "field": "id",
+        "binding_type": "text"
+      }
+    ],
+    "computed_values": []
+  },
+  "behavior": {
+    "state": [
+      {
+        "name": "isLoading",
+        "type": "boolean",
+        "default": false
+      },
+      {
+        "name": "selectedId",
+        "type": "string|null",
+        "default": null
+      }
+    ],
+    "events": [
+      {
+        "id": "event_refresh_click",
+        "component_id": "component_1",
+        "event": "onClick",
+        "action_ids": [
+          "action_refresh"
+        ]
+      }
+    ],
+    "actions": [
+      {
+        "id": "action_refresh",
+        "type": "refresh",
+        "params": {
+          "query_id": "query_list_primary"
+        }
+      },
+      {
+        "id": "action_navigate_detail",
+        "type": "navigate",
+        "params": {
+          "target": "detail"
+        }
+      }
+    ],
+    "computed_state": [],
+    "validations": [],
+    "applied_ops": []
   }
 }

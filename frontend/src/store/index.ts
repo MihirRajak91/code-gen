@@ -1,19 +1,36 @@
 import { create } from "zustand";
 
-import type { ChatMessage, FileName, GeneratedFiles, IRPayload, SessionState, WsEvent } from "../types";
+import type {
+  ChatMessage,
+  DesignBrief,
+  FileName,
+  GeneratedFiles,
+  IRPayload,
+  PatchOpDebug,
+  PlanningState,
+  SessionState,
+  WsEvent
+} from "../types";
 
 interface AppStore extends SessionState {
   activeFile: FileName;
+  setDdl: (ddl: string) => void;
+  loadSampleDdl: () => void;
+  resetSession: () => void;
   addUserMessage: (content: string) => void;
   addAssistantMessage: (content: string) => void;
+  setPlanning: (planning: PlanningState) => void;
   setFiles: (files: GeneratedFiles) => void;
   updateFile: (name: FileName, content: string) => void;
-  setIR: (ir: IRPayload) => void;
+  setIR: (ir: IRPayload, irVersion: number) => void;
+  setUIPlan: (uiPlan: SessionState["uiPlan"]) => void;
+  setLatestPatchOp: (patchOp: PatchOpDebug | null) => void;
+  setLastError: (message: string | null) => void;
   handleWsEvent: (event: WsEvent) => void;
   setActiveFile: (file: FileName) => void;
 }
 
-const defaultFiles: GeneratedFiles = {
+const createDefaultFiles = (): GeneratedFiles => ({
   "Page.tsx": `import React from "react";
 
 export default function Page() {
@@ -22,26 +39,78 @@ export default function Page() {
 `,
   "types.ts": "export type GeneratedRecord = Record<string, unknown>;\n",
   "api.ts": "import type { GeneratedRecord } from \"./types\";\n\nexport async function fetchData(): Promise<GeneratedRecord[]> {\n  return [];\n}\n"
-};
+});
 
-const defaultIR: IRPayload = {
+const createDefaultIR = (): IRPayload => ({
   component_tree: null,
   layout: null,
   data: null,
   behavior: null
-};
+});
+
+const createDefaultDesignBrief = (): DesignBrief => ({
+  goal: "",
+  screens: [],
+  data_entities: [],
+  core_actions: [],
+  style_direction: "",
+  constraints: [],
+  notes: ""
+});
+
+const defaultDdl = `CREATE TABLE users (
+  id SERIAL PRIMARY KEY,
+  name TEXT NOT NULL,
+  height_cm NUMERIC,
+  weight_kg NUMERIC
+);`;
 
 const nowIso = () => new Date().toISOString();
 const nextId = () => `${Date.now()}-${Math.random().toString(16).slice(2)}`;
+const nextSessionId = () => `demo-${Date.now()}-${Math.random().toString(16).slice(2, 8)}`;
 
 export const useAppStore = create<AppStore>((set) => ({
-  sessionId: "demo-session",
+  sessionId: nextSessionId(),
+  ddl: defaultDdl,
+  irVersion: 0,
+  latestPatchOp: null,
+  lastError: null,
+  planningStatus: "collecting",
+  designBrief: createDefaultDesignBrief(),
+  missingFields: ["goal", "screens", "data_entities", "core_actions", "ddl"],
+  readyToGenerate: false,
+  requiresUserApproval: true,
+  userApproved: false,
+  nextQuestion: null,
   chat: [],
   uiPlan: null,
-  ir: defaultIR,
-  files: defaultFiles,
+  ir: createDefaultIR(),
+  files: createDefaultFiles(),
   agentStatus: null,
   activeFile: "Page.tsx",
+  setDdl: (ddl: string) => set(() => ({ ddl })),
+  loadSampleDdl: () => set(() => ({ ddl: defaultDdl })),
+  resetSession: () =>
+    set((state) => ({
+      sessionId: nextSessionId(),
+      ddl: state.ddl,
+      chat: [],
+      uiPlan: null,
+      ir: createDefaultIR(),
+      irVersion: 0,
+      latestPatchOp: null,
+      lastError: null,
+      planningStatus: "collecting",
+      designBrief: createDefaultDesignBrief(),
+      missingFields: ["goal", "screens", "data_entities", "core_actions", "ddl"],
+      readyToGenerate: false,
+      requiresUserApproval: true,
+      userApproved: false,
+      nextQuestion: null,
+      files: createDefaultFiles(),
+      agentStatus: null,
+      activeFile: "Page.tsx"
+    })),
   addUserMessage: (content: string) =>
     set((state) => ({
       chat: [...state.chat, { id: nextId(), role: "user", content, createdAt: nowIso() } as ChatMessage]
@@ -49,6 +118,16 @@ export const useAppStore = create<AppStore>((set) => ({
   addAssistantMessage: (content: string) =>
     set((state) => ({
       chat: [...state.chat, { id: nextId(), role: "assistant", content, createdAt: nowIso() } as ChatMessage]
+    })),
+  setPlanning: (planning: PlanningState) =>
+    set(() => ({
+      planningStatus: planning.status,
+      designBrief: planning.design_brief,
+      missingFields: planning.missing_fields,
+      readyToGenerate: planning.ready_to_generate,
+      requiresUserApproval: planning.requires_user_approval,
+      userApproved: planning.user_approved,
+      nextQuestion: planning.next_question
     })),
   setFiles: (files: GeneratedFiles) => set(() => ({ files })),
   updateFile: (name: FileName, content: string) =>
@@ -58,7 +137,10 @@ export const useAppStore = create<AppStore>((set) => ({
         [name]: content
       }
     })),
-  setIR: (ir: IRPayload) => set(() => ({ ir })),
+  setIR: (ir: IRPayload, irVersion: number) => set(() => ({ ir, irVersion })),
+  setUIPlan: (uiPlan) => set(() => ({ uiPlan })),
+  setLatestPatchOp: (patchOp: PatchOpDebug | null) => set(() => ({ latestPatchOp: patchOp })),
+  setLastError: (message: string | null) => set(() => ({ lastError: message })),
   setActiveFile: (file) => set(() => ({ activeFile: file })),
   handleWsEvent: (event: WsEvent) =>
     set((state) => {
@@ -99,11 +181,13 @@ export const useAppStore = create<AppStore>((set) => ({
       }
 
       if (event.type === "error") {
+        const message = typeof event.data === "string" ? event.data : "WebSocket error";
         return {
           agentStatus: {
             agent: event.agent || "orchestrator",
             status: "error"
-          }
+          },
+          lastError: message
         };
       }
 
