@@ -1,0 +1,44 @@
+{
+  "component_tree": {
+    "root": "Page",
+    "nodes": [
+      {
+        "id": "page",
+        "type": "Page",
+        "children": [
+          "card_1"
+        ]
+      },
+      {
+        "id": "card_1",
+        "type": "Card"
+      }
+    ]
+  },
+  "layout": {
+    "regions": [
+      {
+        "id": "main",
+        "class": "grid grid-cols-1 gap-4"
+      }
+    ]
+  },
+  "data": {
+    "entities": [
+      {
+        "name": "users",
+        "fields": []
+      }
+    ],
+    "bindings": []
+  },
+  "behavior": {
+    "actions": [
+      {
+        "id": "refresh",
+        "type": "button_click"
+      }
+    ],
+    "validations": []
+  }
+}

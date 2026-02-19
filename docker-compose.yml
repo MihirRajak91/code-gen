@@ -1,0 +1,17 @@
+version: "3.9"
+
+# Deferred for POC: persistence and cache are intentionally disabled.
+# services:
+#   postgres:
+#     image: postgres:16
+#     environment:
+#       POSTGRES_DB: codegen
+#       POSTGRES_USER: codegen
+#       POSTGRES_PASSWORD: codegen
+#     ports:
+#       - "5432:5432"
+#
+#   redis:
+#     image: redis:7
+#     ports:
+#       - "6379:6379"
