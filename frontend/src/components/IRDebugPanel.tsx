@@ -1,6 +1,9 @@
 import { useMemo, useState } from "react";
 
 import { useAppStore } from "../store";
+import { Badge } from "./ui/badge";
+import { Button } from "./ui/button";
+import { Card, CardContent } from "./ui/card";
 
 export function IRDebugPanel() {
   const [open, setOpen] = useState(false);
@@ -13,42 +16,41 @@ export function IRDebugPanel() {
   const patchJson = useMemo(() => JSON.stringify(latestPatchOp, null, 2), [latestPatchOp]);
 
   return (
-    <div className="rounded border bg-white">
-      <button
+    <Card>
+      <Button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className="w-full border-b px-3 py-2 text-left text-sm font-semibold"
+        variant="ghost"
+        className="w-full justify-start rounded-b-none border-b px-3 py-2 text-left text-sm font-semibold"
       >
         IR Debug {open ? "(hide)" : "(show)"}
-      </button>
+      </Button>
       {open ? (
-        <div className="space-y-3 p-3 text-xs">
+        <CardContent className="space-y-3 p-3 text-xs">
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-            <div className="rounded border bg-slate-50 p-2">
-              <div className="text-[11px] uppercase text-slate-500">IR Version</div>
-              <div className="font-semibold text-slate-900">{irVersion}</div>
+            <div className="rounded border bg-muted/40 p-2">
+              <div className="text-[11px] uppercase text-muted-foreground">IR Version</div>
+              <div className="font-semibold">{irVersion}</div>
             </div>
-            <div className="rounded border bg-slate-50 p-2 sm:col-span-2">
-              <div className="text-[11px] uppercase text-slate-500">Last Error</div>
-              <div className={lastError ? "font-medium text-rose-700" : "text-slate-500"}>
-                {lastError || "None"}
-              </div>
+            <div className="rounded border bg-muted/40 p-2 sm:col-span-2">
+              <div className="text-[11px] uppercase text-muted-foreground">Last Error</div>
+              {lastError ? <Badge variant="destructive">{lastError}</Badge> : <div className="text-muted-foreground">None</div>}
             </div>
           </div>
 
           <div>
-            <div className="mb-1 text-[11px] uppercase text-slate-500">Latest Patch Op</div>
-            <pre className="max-h-28 overflow-auto rounded border bg-slate-50 p-2">
+            <div className="mb-1 text-[11px] uppercase text-muted-foreground">Latest Patch Op</div>
+            <pre className="max-h-28 overflow-auto rounded border bg-muted/40 p-2">
               {latestPatchOp ? patchJson : "null"}
             </pre>
           </div>
 
           <div>
-            <div className="mb-1 text-[11px] uppercase text-slate-500">Current IR</div>
-            <pre className="max-h-56 overflow-auto rounded border bg-slate-50 p-2">{json}</pre>
+            <div className="mb-1 text-[11px] uppercase text-muted-foreground">Current IR</div>
+            <pre className="max-h-56 overflow-auto rounded border bg-muted/40 p-2">{json}</pre>
           </div>
-        </div>
+        </CardContent>
       ) : null}
-    </div>
+    </Card>
   );
 }

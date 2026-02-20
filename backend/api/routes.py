@@ -210,17 +210,23 @@ async def emit(payload: SessionRequest) -> dict:
     result = await orchestrator.run_emit(payload.session_id, session["ui_plan"], session["ir"])
     append_agent_runs(payload.session_id, result.get("trace", []))
 
-    update_session(payload.session_id, generated_files=result["files"])
+    update_session(
+        payload.session_id,
+        generated_files=result["files"],
+        generated_support_files=result.get("support_files", {}),
+    )
     log_event(
         logger,
         "emit_end",
         session_id=payload.session_id,
         ir_version=int(session.get("ir_version", 0)),
         files=list(result.get("files", {}).keys()),
+        support_files=list(result.get("support_files", {}).keys()),
         trace_steps=_trace_steps(result.get("trace")),
     )
     return {
         "files": result["files"],
+        "support_files": result.get("support_files", {}),
         "ir_version": int(session.get("ir_version", 0)),
         "trace": result.get("trace", []),
     }
@@ -351,6 +357,7 @@ async def run_turn(payload: RunTurnRequest) -> dict:
             ir=result.get("ir", session.get("ir", {})),
             ir_version=ir_version,
             generated_files=result.get("files", session.get("generated_files", {})),
+            generated_support_files=result.get("support_files", session.get("generated_support_files", {})),
             latest_patch_op=None,
             last_error=None,
         )
@@ -363,6 +370,7 @@ async def run_turn(payload: RunTurnRequest) -> dict:
             ir=updated_ir if isinstance(updated_ir, dict) else session.get("ir", {}),
             ir_version=ir_version,
             generated_files=result.get("files", session.get("generated_files", {})),
+            generated_support_files=result.get("support_files", session.get("generated_support_files", {})),
             latest_patch_op=patch_op,
             last_error=None,
         )
@@ -401,6 +409,7 @@ async def run_turn(payload: RunTurnRequest) -> dict:
             "ui_plan": session.get("ui_plan", {}),
             "ir": session.get("ir", {}),
             "files": session.get("generated_files", {}),
+            "support_files": session.get("generated_support_files", {}),
             "ir_version": int(session.get("ir_version", 0)),
             "trace": generation_trace,
         },

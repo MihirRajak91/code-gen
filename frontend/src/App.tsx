@@ -11,10 +11,10 @@ import type {
   ComponentTreeIR,
   DataIR,
   GeneratedFiles,
+  GeneratedSupportFiles,
   IRPayload,
   LayoutIR,
   PatchOpDebug,
-  RunTurnResponse,
   UIPlan,
   WsEvent
 } from "./types";
@@ -56,6 +56,17 @@ const toGeneratedFiles = (value: unknown, fallback: GeneratedFiles): GeneratedFi
     "types.ts": types,
     "api.ts": api
   };
+};
+
+const toSupportFiles = (value: unknown): GeneratedSupportFiles => {
+  if (!isRecord(value)) return {};
+  const supportFiles: GeneratedSupportFiles = {};
+  for (const [path, content] of Object.entries(value)) {
+    if (typeof content === "string") {
+      supportFiles[path] = content;
+    }
+  }
+  return supportFiles;
 };
 
 const toPatchOp = (value: unknown): PatchOpDebug | null => {
@@ -103,6 +114,7 @@ export default function App() {
   const handleWsEvent = useAppStore((s) => s.handleWsEvent);
   const setPlanning = useAppStore((s) => s.setPlanning);
   const setFiles = useAppStore((s) => s.setFiles);
+  const setSupportFiles = useAppStore((s) => s.setSupportFiles);
   const setIR = useAppStore((s) => s.setIR);
   const setUIPlan = useAppStore((s) => s.setUIPlan);
   const setLatestPatchOp = useAppStore((s) => s.setLatestPatchOp);
@@ -138,8 +150,10 @@ export default function App() {
 
       if (body.mode === "generated" || body.mode === "patch_applied") {
         const nextFiles = toGeneratedFiles(body.generation.files, files);
+        const nextSupportFiles = toSupportFiles(body.generation.support_files);
         const nextIR = toIRPayload(body.generation.ir);
         setFiles(nextFiles);
+        setSupportFiles(nextSupportFiles);
         setIR(nextIR, body.generation.ir_version);
       }
 
@@ -165,7 +179,7 @@ export default function App() {
   };
 
   return (
-    <div className="grid h-screen grid-cols-1 grid-rows-[minmax(260px,35vh)_minmax(320px,1fr)_minmax(260px,35vh)] gap-3 bg-slate-50 p-3 lg:grid-cols-12 lg:grid-rows-1">
+    <div className="grid h-screen grid-cols-1 grid-rows-[minmax(260px,35vh)_minmax(320px,1fr)_minmax(260px,35vh)] gap-3 bg-gradient-to-br from-background to-muted/40 p-3 lg:grid-cols-12 lg:grid-rows-1">
       <section className="min-h-0 lg:col-span-3">
         <ChatPanel onSend={onSend} />
       </section>

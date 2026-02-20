@@ -5,6 +5,7 @@ import type {
   DesignBrief,
   FileName,
   GeneratedFiles,
+  GeneratedSupportFiles,
   IRPayload,
   PatchOpDebug,
   PlanningState,
@@ -21,7 +22,9 @@ interface AppStore extends SessionState {
   addAssistantMessage: (content: string) => void;
   setPlanning: (planning: PlanningState) => void;
   setFiles: (files: GeneratedFiles) => void;
+  setSupportFiles: (supportFiles: GeneratedSupportFiles) => void;
   updateFile: (name: FileName, content: string) => void;
+  updateSupportFile: (path: string, content: string) => void;
   setIR: (ir: IRPayload, irVersion: number) => void;
   setUIPlan: (uiPlan: SessionState["uiPlan"]) => void;
   setLatestPatchOp: (patchOp: PatchOpDebug | null) => void;
@@ -40,6 +43,8 @@ export default function Page() {
   "types.ts": "export type GeneratedRecord = Record<string, unknown>;\n",
   "api.ts": "import type { GeneratedRecord } from \"./types\";\n\nexport async function fetchData(): Promise<GeneratedRecord[]> {\n  return [];\n}\n"
 });
+
+const createDefaultSupportFiles = (): GeneratedSupportFiles => ({});
 
 const createDefaultIR = (): IRPayload => ({
   component_tree: null,
@@ -86,6 +91,7 @@ export const useAppStore = create<AppStore>((set) => ({
   uiPlan: null,
   ir: createDefaultIR(),
   files: createDefaultFiles(),
+  supportFiles: createDefaultSupportFiles(),
   agentStatus: null,
   activeFile: "Page.tsx",
   setDdl: (ddl: string) => set(() => ({ ddl })),
@@ -108,6 +114,7 @@ export const useAppStore = create<AppStore>((set) => ({
       userApproved: false,
       nextQuestion: null,
       files: createDefaultFiles(),
+      supportFiles: createDefaultSupportFiles(),
       agentStatus: null,
       activeFile: "Page.tsx"
     })),
@@ -130,11 +137,19 @@ export const useAppStore = create<AppStore>((set) => ({
       nextQuestion: planning.next_question
     })),
   setFiles: (files: GeneratedFiles) => set(() => ({ files })),
+  setSupportFiles: (supportFiles: GeneratedSupportFiles) => set(() => ({ supportFiles })),
   updateFile: (name: FileName, content: string) =>
     set((state) => ({
       files: {
         ...state.files,
         [name]: content
+      }
+    })),
+  updateSupportFile: (path: string, content: string) =>
+    set((state) => ({
+      supportFiles: {
+        ...state.supportFiles,
+        [path]: content
       }
     })),
   setIR: (ir: IRPayload, irVersion: number) => set(() => ({ ir, irVersion })),

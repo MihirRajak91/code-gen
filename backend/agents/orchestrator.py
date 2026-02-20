@@ -38,6 +38,7 @@ class TurnState(TypedDict, total=False):
     critic: dict[str, Any]
     ir: dict[str, Any]
     files: dict[str, str]
+    support_files: dict[str, str]
     theme: dict[str, Any]
 
     design_brief: dict[str, Any]
@@ -412,6 +413,7 @@ class OrchestratorAgent(BaseAgent):
         emitted = message.metadata.get("structured_output", {}).get("emitted", {})
         result = {
             "files": emitted.get("files", {}),
+            "support_files": emitted.get("support_files", {}),
             "theme": emitted.get("theme"),
             "trace": [self._trace_entry("emit", message, session_id=session_id)],
         }
@@ -420,6 +422,7 @@ class OrchestratorAgent(BaseAgent):
             "emit_end",
             session_id=session_id,
             files=list(result.get("files", {}).keys()),
+            support_files=list(result.get("support_files", {}).keys()),
         )
         return result
 
@@ -881,6 +884,7 @@ class OrchestratorAgent(BaseAgent):
             "ir": compile_result.get("ir_payload", {}),
             "compile_validation": compile_result.get("validation_report", {}),
             "files": emit_result.get("files", {}),
+            "support_files": emit_result.get("support_files", {}),
             "theme": emit_result.get("theme") if isinstance(emit_result.get("theme"), dict) else {},
             "trace": trace,
         }
@@ -939,6 +943,7 @@ class OrchestratorAgent(BaseAgent):
             "updated_ir": updated_ir,
             "ir": updated_ir,
             "files": emit_result.get("files", {}),
+            "support_files": emit_result.get("support_files", {}),
             "theme": emit_result.get("theme") if isinstance(emit_result.get("theme"), dict) else {},
             "applied": True,
             "trace": trace,
@@ -988,6 +993,7 @@ class OrchestratorAgent(BaseAgent):
         )
         return {
             "files": result.get("files", {}),
+            "support_files": result.get("support_files", {}),
             "theme": result.get("theme") if isinstance(result.get("theme"), dict) else {},
             "trace": list(state.get("trace") or []) + list(result.get("trace") or []),
         }
@@ -1152,6 +1158,7 @@ class OrchestratorAgent(BaseAgent):
         )
         result = {
             "files": final_state.get("files", {}),
+            "support_files": final_state.get("support_files", {}),
             "theme": final_state.get("theme", {}),
             "trace": list(final_state.get("trace") or []),
         }
@@ -1161,6 +1168,7 @@ class OrchestratorAgent(BaseAgent):
             session_id=session_id,
             trace_steps=[item.get("step") for item in result["trace"]],
             files=list(result["files"].keys()),
+            support_files=list(result["support_files"].keys()),
         )
         return result
 
@@ -1282,6 +1290,11 @@ class OrchestratorAgent(BaseAgent):
         ui_plan = final_state.get("ui_plan") if isinstance(final_state.get("ui_plan"), dict) else session.get("ui_plan")
         ir_payload = final_state.get("ir") if isinstance(final_state.get("ir"), dict) else session.get("ir")
         files = final_state.get("files") if isinstance(final_state.get("files"), dict) else session.get("generated_files")
+        support_files = (
+            final_state.get("support_files")
+            if isinstance(final_state.get("support_files"), dict)
+            else session.get("generated_support_files")
+        )
 
         result = {
             "intent": str(final_state.get("intent") or "NEW_GENERATION"),
@@ -1302,6 +1315,7 @@ class OrchestratorAgent(BaseAgent):
             "critic": final_state.get("critic") if isinstance(final_state.get("critic"), dict) else session.get("critic", {}),
             "ir": ir_payload if isinstance(ir_payload, dict) else {},
             "files": files if isinstance(files, dict) else {},
+            "support_files": support_files if isinstance(support_files, dict) else {},
             "theme": final_state.get("theme") if isinstance(final_state.get("theme"), dict) else {},
             "patch_op": final_state.get("patch_op") if isinstance(final_state.get("patch_op"), dict) else None,
             "updated_ir": final_state.get("updated_ir") if isinstance(final_state.get("updated_ir"), dict) else None,

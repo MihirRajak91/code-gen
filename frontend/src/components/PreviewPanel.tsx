@@ -8,20 +8,29 @@ import {
 } from "@codesandbox/sandpack-react";
 
 import { useAppStore } from "../store";
+import { Button } from "./ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "./ui/card";
 
 export function PreviewPanel() {
   const files = useAppStore((s) => s.files);
+  const supportFiles = useAppStore((s) => s.supportFiles);
   const previewRootRef = useRef<HTMLDivElement | null>(null);
   const [viewError, setViewError] = useState<string | null>(null);
 
-  const sandpackFiles = useMemo(
-    () => ({
+  const sandpackFiles = useMemo(() => {
+    const normalizedSupportFiles = Object.fromEntries(
+      Object.entries(supportFiles)
+        .filter(([, content]) => typeof content === "string")
+        .map(([path, content]) => [path.startsWith("/") ? path : `/${path}`, content])
+    );
+
+    return {
       "/App.tsx": files["Page.tsx"],
       "/types.ts": files["types.ts"],
-      "/api.ts": files["api.ts"]
-    }),
-    [files]
-  );
+      "/api.ts": files["api.ts"],
+      ...normalizedSupportFiles
+    };
+  }, [files, supportFiles]);
 
   const onOpenInNewTab = () => {
     const iframe = previewRootRef.current?.querySelector("iframe");
@@ -35,33 +44,39 @@ export function PreviewPanel() {
   };
 
   return (
-    <div className="flex h-full min-h-0 flex-col rounded border bg-white p-3">
-      <div className="mb-2 flex items-center justify-between">
-        <h2 className="text-sm font-semibold">Preview</h2>
-        <button
-          type="button"
-          onClick={onOpenInNewTab}
-          className="rounded border px-2 py-1 text-xs text-slate-700 hover:bg-slate-100"
-        >
+    <Card className="flex h-full min-h-0 flex-col overflow-hidden">
+      <CardHeader className="flex-row items-center justify-between border-b py-3">
+        <CardTitle className="text-sm">Preview</CardTitle>
+        <Button type="button" onClick={onOpenInNewTab} variant="outline" size="sm">
           View
-        </button>
-      </div>
-      {viewError ? <div className="mb-2 text-xs text-rose-700">{viewError}</div> : null}
-      <div ref={previewRootRef} className="min-h-0 flex-1 overflow-hidden rounded border">
-        <SandpackProvider
-          template="react-ts"
-          files={sandpackFiles}
-          options={{
-            recompileMode: "immediate",
-            recompileDelay: 200
-          }}
-        >
-          <SandpackLayout style={{ height: "100%" }}>
-            <SandpackFileExplorer style={{ maxWidth: 200 }} />
-            <SandpackPreview style={{ height: "100%" }} showOpenInCodeSandbox showRefreshButton />
-          </SandpackLayout>
-        </SandpackProvider>
-      </div>
-    </div>
+        </Button>
+      </CardHeader>
+      <CardContent className="flex min-h-0 flex-1 flex-col p-3">
+        {viewError ? <div className="mb-2 text-xs text-destructive">{viewError}</div> : null}
+        <div ref={previewRootRef} className="min-h-0 flex-1 overflow-hidden rounded-lg border">
+          <SandpackProvider
+            template="react-ts"
+            files={sandpackFiles}
+            customSetup={{
+              dependencies: {
+                "@radix-ui/react-slot": "^1.2.4",
+                "class-variance-authority": "^0.7.1",
+                clsx: "^2.1.1",
+                "tailwind-merge": "^3.5.0"
+              }
+            }}
+            options={{
+              recompileMode: "immediate",
+              recompileDelay: 200
+            }}
+          >
+            <SandpackLayout style={{ height: "100%" }}>
+              <SandpackFileExplorer style={{ maxWidth: 220 }} />
+              <SandpackPreview style={{ height: "100%" }} showOpenInCodeSandbox showRefreshButton />
+            </SandpackLayout>
+          </SandpackProvider>
+        </div>
+      </CardContent>
+    </Card>
   );
 }

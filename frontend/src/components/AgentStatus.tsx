@@ -1,14 +1,15 @@
 import type { AgentStatus as AgentStatusType } from "../types";
+import { Badge } from "./ui/badge";
 
 interface Props {
   status: AgentStatusType | null;
 }
 
 export function AgentStatus({ status }: Props) {
-  if (!status) return <div className="text-xs text-slate-400">Idle</div>;
+  if (!status) return <Badge variant="outline">Idle</Badge>;
   return (
-    <div className="inline-flex items-center rounded bg-amber-100 px-2 py-1 text-xs text-amber-900">
+    <Badge className="bg-amber-500/15 text-amber-700 hover:bg-amber-500/25">
       {status.agent} is {status.status}...
-    </div>
+    </Badge>
   );
 }

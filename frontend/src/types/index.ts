@@ -72,6 +72,8 @@ export interface GeneratedFiles {
   "api.ts": string;
 }
 
+export type GeneratedSupportFiles = Record<string, string>;
+
 export interface DesignBrief {
   goal: string;
   screens: string[];
@@ -103,6 +105,7 @@ export interface RunTurnGeneration {
   ui_plan: UIPlan | Record<string, unknown>;
   ir: IRPayload | Record<string, unknown>;
   files: GeneratedFiles | Record<string, unknown>;
+  support_files: GeneratedSupportFiles | Record<string, unknown>;
   ir_version: number;
   trace: Array<Record<string, unknown>>;
 }
@@ -142,5 +145,6 @@ export interface SessionState {
   uiPlan: UIPlan | null;
   ir: IRPayload;
   files: GeneratedFiles;
+  supportFiles: GeneratedSupportFiles;
   agentStatus: AgentStatus | null;
 }

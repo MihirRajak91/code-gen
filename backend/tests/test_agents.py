@@ -250,7 +250,7 @@ def test_emitter_execute_uses_llm_structured_json_when_valid() -> None:
 
     async def fake_complete(_: str) -> str:
         return (
-            '{"files":{"Page.tsx":"export default function Page(){return null}","types.ts":"export type X = {};",'
+            '{"files":{"Page.tsx":"import React from \\"react\\";import { Card, CardContent } from \\"./components/ui/card\\";import { Button } from \\"./components/ui/button\\";import { Badge } from \\"./components/ui/badge\\";export default function Page(){return <main className=\\"p-4\\"><Card><CardContent><Badge>ok</Badge><Button className=\\"px-2\\">Go</Button></CardContent></Card></main>;}","types.ts":"export type X = {};",'
             '"api.ts":"export async function fetchData(){return [];}"},"theme":{"font":"mono"}}'
         )
 
@@ -262,7 +262,9 @@ def test_emitter_execute_uses_llm_structured_json_when_valid() -> None:
     )
     message = asyncio.run(emitter.execute(context))
     structured = message.metadata["structured_output"]
-    assert structured["emitted"]["files"]["Page.tsx"].startswith("export default function Page")
+    assert "className=" in structured["emitted"]["files"]["Page.tsx"]
+    assert "<Card" in structured["emitted"]["files"]["Page.tsx"]
+    assert "/components/ui/card.tsx" in structured["emitted"]["support_files"]
     assert structured["emitted"]["theme"]["font"] == "mono"
     assert structured["emit_source"] == "llm_structured"
 
@@ -282,7 +284,34 @@ def test_emitter_execute_falls_back_when_llm_output_invalid() -> None:
     message = asyncio.run(emitter.execute(context))
     structured = message.metadata["structured_output"]
     assert set(structured["emitted"]["files"].keys()) == {"Page.tsx", "types.ts", "api.ts"}
+    assert "/components/ui/button.tsx" in structured["emitted"]["support_files"]
     assert structured["emit_source"] == "deterministic_fallback"
+
+
+def test_emitter_guardrail_overrides_non_tailwind_non_shadcn_llm_output() -> None:
+    emitter = EmitterAgent()
+
+    async def fake_complete(_: str) -> str:
+        return (
+            '{"files":{"Page.tsx":"export default function Page(){return <div>Hello</div>;}","types.ts":"export type X = {};",'
+            '"api.ts":"export async function fetchData(){return [];}"},"theme":{"font":"mono"}}'
+        )
+
+    emitter.llm.complete = fake_complete  # type: ignore[assignment]
+
+    context = AgentContext(
+        session_id="emit-guardrail",
+        metadata={"ui_plan": {"title": "Users"}, "ir_payload": {"component_tree": {"root": "Page", "nodes": []}}},
+    )
+    message = asyncio.run(emitter.execute(context))
+    structured = message.metadata["structured_output"]
+
+    assert structured["emit_source"] == "deterministic_guardrail_override"
+    assert structured["guardrail_violations"] == [
+        "Page.tsx missing Tailwind utility classes.",
+        "Page.tsx missing strict shadcn imports from ./components/ui/*.",
+    ]
+    assert "<Card" in structured["emitted"]["files"]["Page.tsx"]
 
 
 def test_patch_classifier_execute_uses_llm_structured_json_when_valid() -> None:

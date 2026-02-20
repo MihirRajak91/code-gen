@@ -46,6 +46,7 @@ def test_full_api_flow_ingest_plan_compile_emit_patch_emit() -> None:
     emit_first_body = emit_first.json()
     first_files = emit_first_body["files"]
     assert set(first_files.keys()) == {"Page.tsx", "types.ts", "api.ts"}
+    assert "/components/ui/card.tsx" in emit_first_body["support_files"]
     assert emit_first_body["ir_version"] == 1
 
     classify_patch = client.post(
@@ -73,6 +74,7 @@ def test_full_api_flow_ingest_plan_compile_emit_patch_emit() -> None:
     emit_second_body = emit_second.json()
     second_files = emit_second_body["files"]
     assert set(second_files.keys()) == {"Page.tsx", "types.ts", "api.ts"}
+    assert "/components/ui/button.tsx" in emit_second_body["support_files"]
     assert emit_second_body["ir_version"] == 2
 
     # Re-emitted page should reflect patched IR.
@@ -161,6 +163,7 @@ def test_run_turn_endpoint_approval_gated_and_traceable() -> None:
     assert third_body["mode"] == "generated"
     assert third_body["generation"]["ir_version"] == 1
     assert set(third_body["generation"]["files"].keys()) == {"Page.tsx", "types.ts", "api.ts"}
+    assert "/components/ui/badge.tsx" in third_body["generation"]["support_files"]
 
     steps = {entry["step"] for entry in third_body["trace"]}
     assert {"design_capture", "readiness_check", "approval_gate", "generation_start", "generation_complete"} <= steps

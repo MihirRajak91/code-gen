@@ -35,6 +35,7 @@ def get_or_create_session(session_id: str) -> SessionState:
                 "types.ts": "",
                 "api.ts": "",
             },
+            "generated_support_files": {},
             "design_brief": _default_design_brief(),
             "planning_status": "collecting",
             "missing_fields": ["goal", "screens", "data_entities", "core_actions", "ddl"],
